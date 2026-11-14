@@ -79,7 +79,7 @@ describe.skipIf(!VAULT)("Azure Key Vault via Lowkey Vault", () => {
   }, 120_000);
 
   it("lists every secret across pages, kebab-case mapped to ENV_STYLE", async () => {
-    const found = await names("azure-keyvault", { vault: "ignored-when-url-overridden" }, env);
+    const found = await names("azure-keyvault", { vault: "kv-emulator" }, env);
     expect(found).toHaveLength(31);
     expect(found).toContain("DB_URL");
     expect(found).toContain("KV_SECRET_29");
