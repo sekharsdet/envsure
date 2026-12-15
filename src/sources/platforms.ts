@@ -87,11 +87,24 @@ export const render: SourceDef = {
     // Env groups linked to the service are part of its runtime env; found via their `serviceLinks`.
     const linked: string[] = [];
     if (service && o.linkedEnvGroups !== false) {
-      const all = (await requestJson(ctx, label, `${base}/v1/env-groups${q({ limit: "100" })}`, init)) as
-        { id: string; serviceLinks?: { id: string }[] }[];
-      for (const g of all) if (g.serviceLinks?.some((l) => l.id === service)) linked.push(g.id);
-      if (all.length >= 100) {
-        ctx.warn(`${label}: 100+ env groups in the workspace; list linked ones under \`envGroups\` to be sure none are missed`);
+      type Group = { id: string; serviceLinks?: { id: string }[] };
+      let cursor: string | undefined;
+      const next = pageGuard(label);
+      for (;;) {
+        const page = (await requestJson(ctx, label, `${base}/v1/env-groups${q({ limit: "100", cursor })}`, init)) as
+          (Group | { envGroup: Group; cursor: string })[];
+        // Render documents `{ envGroup, cursor }` items; its spec listed bare groups before December 2026.
+        for (const item of page) {
+          const g = "envGroup" in item ? item.envGroup : item;
+          if (g.serviceLinks?.some((l) => l.id === service)) linked.push(g.id);
+        }
+        if (page.length < 100) break;
+        const last = page[page.length - 1];
+        cursor = next("envGroup" in last ? last.cursor : undefined);
+        if (!cursor) {
+          ctx.warn(`${label}: 100+ env groups in the workspace; list linked ones under \`envGroups\` to be sure none are missed`);
+          break;
+        }
       }
     }
     for (const g of new Set([...groups, ...linked])) {

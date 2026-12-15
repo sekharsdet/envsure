@@ -72,12 +72,24 @@ describe("hosting platforms", () => {
   });
   it("render: cursor pagination over 101 vars plus env groups linked to the service", async () => {
     const service = await names("render", { service: "srv-1" });
-    expect(service).toHaveLength(103); // 101 service vars + evg-1 + evg-2 (linked); evg-3 is not linked
+    expect(service).toHaveLength(103); // 101 service vars + evg-1 + evg-2 (linked, on page 2)
     expect(service).toContain("RND_VAR_100");
     expect(service).toContain("RND_LINKED_VAR");
     expect(await names("render", { service: "srv-1", linkedEnvGroups: false })).toHaveLength(101);
     expect(await names("render", { envGroups: ["evg-1"] })).toEqual(["RND_GROUP_VAR"]);
     expect(await fails("render", {})).toMatch(/set `service` and\/or `envGroups`/);
+  });
+  it("render: env groups listed without the { envGroup, cursor } wrapper still resolve", async () => {
+    const unwrap: typeof fetch = async (url, init) => {
+      const res = await fetch(url, init);
+      if (new URL(String(url)).pathname !== "/render/v1/env-groups") return res;
+      const items = (await res.json()) as { envGroup: { id: string } }[];
+      return Response.json(items.map((i) => i.envGroup));
+    };
+    warnings.length = 0;
+    const found = await SOURCES.render.fetchNames({ service: "srv-1" }, { ...ctx(), fetch: unwrap });
+    expect(found).toContain("RND_GROUP_VAR");
+    expect(warnings.join()).toMatch(/100\+ env groups/); // no cursor to follow, so say it may be incomplete
   });
   it("netlify: contexts", async () => {
     expect(await names("netlify", { account: "acct", site: "site-1" })).toEqual(["NETLIFY_ALL", "NETLIFY_PROD"]);

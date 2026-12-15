@@ -53095,10 +53095,21 @@ var render = {
     }
     const linked = [];
     if (service && o3.linkedEnvGroups !== false) {
-      const all = await requestJson(ctx, label, `${base}/v1/env-groups${q3({ limit: "100" })}`, init);
-      for (const g6 of all) if (g6.serviceLinks?.some((l4) => l4.id === service)) linked.push(g6.id);
-      if (all.length >= 100) {
-        ctx.warn(`${label}: 100+ env groups in the workspace; list linked ones under \`envGroups\` to be sure none are missed`);
+      let cursor2;
+      const next = pageGuard(label);
+      for (; ; ) {
+        const page = await requestJson(ctx, label, `${base}/v1/env-groups${q3({ limit: "100", cursor: cursor2 })}`, init);
+        for (const item of page) {
+          const g6 = "envGroup" in item ? item.envGroup : item;
+          if (g6.serviceLinks?.some((l4) => l4.id === service)) linked.push(g6.id);
+        }
+        if (page.length < 100) break;
+        const last = page[page.length - 1];
+        cursor2 = next("envGroup" in last ? last.cursor : void 0);
+        if (!cursor2) {
+          ctx.warn(`${label}: 100+ env groups in the workspace; list linked ones under \`envGroups\` to be sure none are missed`);
+          break;
+        }
       }
     }
     for (const g6 of /* @__PURE__ */ new Set([...groups, ...linked])) {

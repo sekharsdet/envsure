@@ -83,11 +83,15 @@ function routes(base) {
     }],
     ["GET", /^\/render\/v1\/env-groups\/(evg-1|evg-2)$/, (q) => bearer(q, TOKENS.render), (m) =>
       [200, { id: m[1], name: m[1], envVars: [{ key: m[1] === "evg-1" ? "RND_GROUP_VAR" : "RND_LINKED_VAR", value: VALUE }] }]],
-    // Env group list: evg-1 and evg-2 are linked to srv-1, evg-3 is not.
-    ["GET", /^\/render\/v1\/env-groups$/, (q) => bearer(q, TOKENS.render), () => {
+    // Env group list, 101 groups over two cursor pages: only the first (evg-1) and last (evg-2) are linked to srv-1.
+    ["GET", /^\/render\/v1\/env-groups$/, (q) => bearer(q, TOKENS.render), (_m, url) => {
       const link = { id: "srv-1", name: "web", type: "web" };
       const g = (id, links) => ({ id, name: id, ownerId: "tea-1", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", serviceLinks: links });
-      return [200, [g("evg-1", [link]), g("evg-2", [link]), g("evg-3", [])]];
+      const all = [g("evg-1", [link]), ...Array.from({ length: 99 }, (_, i) => g(`evg-other-${i}`, [])), g("evg-2", [link])];
+      const limit = Number(url.searchParams.get("limit") ?? 20);
+      const cursor = url.searchParams.get("cursor");
+      const start = cursor ? all.findIndex((x) => x.id === cursor) + 1 : 0;
+      return [200, all.slice(start, start + limit).map((envGroup) => ({ envGroup, cursor: envGroup.id }))];
     }],
 
     // ---- Netlify
